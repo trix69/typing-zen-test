@@ -316,6 +316,23 @@ a.howto-btn { text-decoration: none; box-sizing: border-box; }
 .google-btn:hover { border-color: var(--accent); }
 .google-btn:disabled { opacity: .6; cursor: progress; }
 .g-logo { width: 20px; height: 20px; flex: none; }
+/* Sign in with Apple: Apple's black button, the same size as Google's */
+.apple-btn {
+  display: inline-flex; align-items: center; gap: 10px; align-self: flex-start;
+  background: #000; color: #fff; border: 1px solid #000; border-radius: 12px; padding: 9px 16px; font: 600 1rem var(--font-body);
+}
+.apple-btn:disabled { opacity: .6; cursor: progress; }
+.a-logo { width: 17px; height: 20px; flex: none; }
+.google-row .google-btn, .google-row .apple-btn, .intro-actions .apple-btn { min-width: 236px; justify-content: center; }
+/* Short phones (360x640): with two sign-in buttons, "Let's start" must stay above the fold (tests/fold.js). The
+   note goes (the sheet before signing in says the same), the buttons and the "or" line get a little tighter. */
+@media (max-height: 660px) {
+  .google-row .note { display: none; }
+  .google-row .google-btn, .google-row .apple-btn { padding-top: 7px; padding-bottom: 7px; }
+  .google-row .or { padding-top: 6px; }
+}
+:root[data-theme="dark"] .apple-btn { background: #fff; color: #000; border-color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .apple-btn { background: #fff; color: #000; border-color: #fff; } }
 .google-row .or { margin: 4px 0 0; padding-top: 10px; font-size: 0.9rem; border-top: 1px solid var(--line); color: var(--muted); font-weight: 600; }
 /* A Google user's name is shown in the box but can't be edited. */
 .field input.locked { background: var(--sunk); color: var(--muted); border-style: dashed; cursor: default; }

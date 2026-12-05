@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="pp-version" content="2026-11-13">
+<meta name="pp-version" content="2026-12-05">
 <meta name="robots" content="index">
 <title>Typing Zen: privacy policy</title>
 <link rel="icon" type="image/png" href="../icons/icon-192.png">
@@ -35,7 +35,7 @@
 <body>
 <main>
 <h1>Typing Zen: privacy policy</h1>
-<p class="updated">Last updated / Sidst opdateret <time datetime="2026-11-13">2026-11-13</time></p>
+<p class="updated">Last updated / Sidst opdateret <time datetime="2026-12-05">2026-12-05</time></p>
 <nav class="langs" aria-label="Language"><a href="#en">English</a><a href="#da" lang="da">Dansk</a></nav>
 
 <section id="en">
@@ -67,6 +67,7 @@
 <div class="scroll"><table>
 <tr><th>When</th><th>To</th><th>What</th></tr>
 <tr><td>Signing in with Google</td><td>Google (accounts.google.com, the Firebase sign-in pages)</td><td>Google asks you to choose an account and gives Typing Zen the account's name, e-mail address, profile picture link and account id. Typing Zen uses the name (up to 20 letters), the e-mail address (shown in Settings) and the id.</td></tr>
+<tr><td>Signing in with Apple</td><td>Apple (appleid.apple.com, or Apple's own sign-in sheet in the iPhone and iPad app), then Google Firebase</td><td>Apple asks you to confirm and gives Typing Zen an account id, and the first time also the name and an e-mail address (your own, or a private relay address if you choose "Hide My Email"). On the website Apple sends this to Typing Zen's Worker on Cloudflare, which passes it straight back to the page without keeping it. Firebase makes a Typing Zen account from it, as for Google; from then on it is saved and deleted the same way.</td></tr>
 <tr><td>A signed-in user's progress is saved (a few seconds after a change, and when the app is reopened)</td><td>Google Firebase (Firestore), stored in Sydney, Australia (australia-southeast1)</td><td>One record per account, under its account id: the settings and progress listed above, but <strong>not the name or e-mail address</strong>. One record per Spelling Bee round: date, language, level, length, and the words right first try or needing another try.</td></tr>
 <tr><td>You join the ranking board (any user; asked only after 10, 50, 100, 200 … words, off unless you say yes; also in Settings)</td><td>Typing Zen's ranking board on Cloudflare (a Worker and a D1 database in its Oceania region)</td><td>A random id (the Google account id, or this browser's random id plus one for the user), a masked name (for example <code>Lu*****h</code>, masked on the device, so the full name is never sent), and the number of words tested on each of the last 7 days. Everyone else on the board sees the masked name and the counts, never the id. The board keeps no IP address, browser details or cookies.</td></tr>
 <tr><td>Google sign-in or a signed-in user's sync</td><td>Google (www.gstatic.com)</td><td>The Firebase program code is downloaded. Not loaded at all for typed-name users.</td></tr>
@@ -83,7 +84,7 @@
 <h2>How long it is kept, and how to delete it</h2>
 <ul>
 <li><strong>On this device:</strong> until you remove it. Settings → Clear history deletes a user's progress; Settings → Remove (typed name) or Log out (Google user) takes the user off this device; clearing the browser's data for this site deletes everything.</li>
-<li><strong>On Google's servers:</strong> until you delete it. Settings → <strong>Delete my data from Google</strong> deletes the account's record, all its Spelling Bee rounds and its ranking entry, then logs out. Log out on the child's other devices first, or they save their copy again. Clear history deletes the rounds.</li>
+<li><strong>On Google's servers:</strong> until you delete it. Settings → <strong>Delete my data from Google</strong> (<strong>Delete my synced data</strong> for an account signed in with Apple) deletes the account's record, all its Spelling Bee rounds and its ranking entry, then logs out. Log out on the child's other devices first, or they save their copy again. Clear history deletes the rounds.</li>
 <li><strong>Launch counts:</strong> kept 400 days, then deleted. They hold no name or progress; clearing the browser's data for this site gives the device a new random id.</li>
 <li><strong>On the ranking board:</strong> until you leave it. Settings → Share my results → No, Clear history, Remove (typed name) and Delete my data from Google all delete the entry; if the device is offline, it is deleted as soon as it is back online. Days older than a week no longer count, and an entry not updated for 30 days is deleted.</li>
 <li>Google's sign-in record for Typing Zen (account id, name, e-mail, picture link) is deleted with <em>Delete my data from Google</em> when Google allows it; Google sometimes asks for a recent sign-in first. If that happens, or for anything else, e-mail <a href="mailto:trinks.wang@gmail.com">trinks.wang@gmail.com</a> and it will be deleted.</li>
@@ -125,6 +126,7 @@
 <div class="scroll"><table>
 <tr><th>Hvornår</th><th>Til</th><th>Hvad</th></tr>
 <tr><td>Når man logger ind med Google</td><td>Google (accounts.google.com, Firebases login-sider)</td><td>Google beder dig vælge en konto og giver Typing Zen kontoens navn, e-mailadresse, link til profilbillede og id. Typing Zen bruger navnet (højst 20 bogstaver), e-mailadressen (vist i Indstillinger) og id'et.</td></tr>
+<tr><td>Når man logger ind med Apple</td><td>Apple (appleid.apple.com, eller Apples eget login-vindue i appen til iPhone og iPad), derefter Google Firebase</td><td>Apple beder dig bekræfte og giver Typing Zen et konto-id og første gang også navnet og en e-mailadresse (din egen eller en privat videresendelsesadresse, hvis du vælger "Skjul min e-mail"). På hjemmesiden sender Apple det til Typing Zens Worker hos Cloudflare, som straks sender det tilbage til siden uden at gemme det. Firebase laver en Typing Zen-konto ud fra det, som for Google; derefter gemmes og slettes den på samme måde.</td></tr>
 <tr><td>Når en indlogget brugers fremgang gemmes (nogle sekunder efter en ændring, og når appen åbnes igen)</td><td>Google Firebase (Firestore), gemt i Sydney, Australien (australia-southeast1)</td><td>Én post pr. konto under kontoens id: indstillingerne og fremgangen nævnt ovenfor, men <strong>ikke navnet eller e-mailadressen</strong>. Én post pr. Stavebi-runde: dato, sprog, niveau, længde og ordene der var rigtige i første forsøg eller krævede et forsøg mere.</td></tr>
 <tr><td>Når du kommer med på ranglisten (alle brugere; der spørges kun efter 10, 50, 100, 200 … ord, og det er slået fra, medmindre du siger ja; også i Indstillinger)</td><td>Typing Zens rangliste hos Cloudflare (en Worker og en D1-database i deres Oceanien-region)</td><td>Et tilfældigt id (Google-kontoens id, eller denne browsers tilfældige id plus et for brugeren), et maskeret navn (fx <code>Lu*****h</code>, maskeret på enheden, så det fulde navn aldrig sendes), og antal testede ord på hver af de seneste 7 dage. Alle andre på ranglisten ser det maskerede navn og tallene, aldrig id'et. Ranglisten gemmer ingen IP-adresse, browseroplysninger eller cookies.</td></tr>
 <tr><td>Ved login med Google eller en indlogget brugers synkronisering</td><td>Google (www.gstatic.com)</td><td>Firebases programkode hentes. Hentes slet ikke for brugere med et skrevet navn.</td></tr>
@@ -141,7 +143,7 @@
 <h2>Hvor længe det gemmes, og hvordan du sletter det</h2>
 <ul>
 <li><strong>På denne enhed:</strong> indtil du fjerner det. Indstillinger → Ryd historik sletter en brugers fremgang; Indstillinger → Fjern (skrevet navn) eller Log ud (Google-bruger) fjerner brugeren fra denne enhed; at rydde browserens data for denne side sletter alt.</li>
-<li><strong>På Googles servere:</strong> indtil du sletter det. Indstillinger → <strong>Slet mine data hos Google</strong> sletter kontoens post, alle dens Stavebi-runder og dens plads på ranglisten og logger derefter ud. Log først ud på barnets andre enheder, ellers gemmer de deres kopi igen. Ryd historik sletter runderne.</li>
+<li><strong>På Googles servere:</strong> indtil du sletter det. Indstillinger → <strong>Slet mine data hos Google</strong> (<strong>Slet mine synkroniserede data</strong> for en konto, der er logget ind med Apple) sletter kontoens post, alle dens Stavebi-runder og dens plads på ranglisten og logger derefter ud. Log først ud på barnets andre enheder, ellers gemmer de deres kopi igen. Ryd historik sletter runderne.</li>
 <li><strong>Optælling af opstarter:</strong> gemmes i 400 dage og slettes derefter. Den indeholder intet navn og ingen fremgang; at rydde browserens data for denne side giver enheden et nyt tilfældigt id.</li>
 <li><strong>På ranglisten:</strong> indtil du forlader den. Indstillinger → Del mine resultater → Nej, Ryd historik, Fjern (skrevet navn) og Slet mine data hos Google sletter alle pladsen; er enheden offline, slettes den, så snart den er online igen. Dage ældre end en uge tæller ikke længere, og en plads, der ikke er opdateret i 30 dage, slettes.</li>
 <li>Googles login-post for Typing Zen (kontoens id, navn, e-mail, link til billede) slettes med <em>Slet mine data hos Google</em>, når Google tillader det; Google beder nogle gange om et nyt login først. Hvis det sker, eller for alt andet, så skriv til <a href="mailto:trinks.wang@gmail.com">trinks.wang@gmail.com</a>, så bliver det slettet.</li>

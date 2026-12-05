@@ -1270,6 +1270,16 @@
   // box). Android sends "Unidentified" keys, so the letter arrives in the box instead: each one is passed on as
   // a keydown, like a tap on the on-screen keyboard. The button switches between the two keyboards.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // The iPhone and iPad app (iOS/, user's request, 2026-12-05): the same page, bundled, with window.TZiOSApp set by the
+  // app before it runs. There: Google sign-in is the app's own (Google refuses its sign-in page inside apps), updates
+  // come from the App Store, and Settings has no Home Screen steps, GitHub star or Buy me a coffee (App Store rules
+  // for payments and for children's apps).
+  const IOS_APP = window.TZiOSApp === true && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tz);
+  if (IOS_APP) {
+    document.documentElement.classList.add("ios-app");
+    for (const id of ["installRow", "lblStar", "starLink", "lblSup", "lblUpd", "segUpd"]) { const el = document.getElementById(id); if (el) el.hidden = true; }
+    const sup = document.querySelector(".support"); if (sup) sup.hidden = true;
+  }
   const TOUCH = window.matchMedia ? matchMedia("(pointer: coarse)").matches : false;
   // Tablets (shorter side 600px or more: every iPad) start with the on-screen keyboard, as they are often used
   // with an external or Bluetooth keyboard, which a web page can't detect (user's request, 2026-10-28).
@@ -1444,7 +1454,7 @@
   (() => {
     const ua = navigator.userAgent, standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     const ios = IOS;
-    $("#installRow").hidden = standalone || window.top !== window;
+    $("#installRow").hidden = standalone || window.top !== window || IOS_APP;
     const showDev = (d) => {
       for (const b of $("#segDev").children) b.setAttribute("aria-checked", String(b.dataset.dev === d));
       $("#stepsIos").hidden = d !== "ios";
@@ -1609,6 +1619,7 @@
   }
   $("#verBtn").addEventListener("click", async () => {
     const msg = $("#verMsg");
+    if (IOS_APP) { msg.textContent = tx("Updates come from the App Store", "Opdateringer kommer fra App Store"); return; }
     msg.textContent = tx("Checking…", "Søger…");
     try {
       const live = await newerVersion();
@@ -1630,6 +1641,7 @@
   const updSheet = $("#updSheet");
   let updPending = null, updOffered = "", updLast = 0, updOpener = null;
   async function autoCheck() {
+    if (IOS_APP) return; // the App Store updates the app
     if (!autoUpd() || document.hidden || Date.now() - updLast < 6 * 3600e3) return;
     if (navigator.onLine === false) return; // offline: no request at all; tried again on the next return
     updLast = Date.now();
@@ -2005,7 +2017,7 @@
   }
   function fillUsers() {
     $("#userList").innerHTML = users().map((u) =>
-      `<button type="button" class="user" data-id="${u.id}"><b>${escapeHtml(u.name)}</b><span>${yearLabel(u.year)}${u.google ? " · Google" : ""}</span></button>`).join("");
+      `<button type="button" class="user" data-id="${u.id}"><b>${escapeHtml(u.name)}</b><span>${yearLabel(u.year)}${u.google ? " · " + acctOf(u.google) : ""}</span></button>`).join("");
   }
   // keep: the current user stays chosen (View stats); every other way here leaves no one chosen.
   function showPanel(which, keep) {
@@ -2013,6 +2025,7 @@
     show("welcome");
     for (const id of ["new", "back", "switch"]) $("#intro-" + id).hidden = id !== which;
     $("#googleSwitch").hidden = !cloudOn();
+    $("#appleSwitch").hidden = !cloudOn();
     if (which === "new") {
       setGoogle(null);
       $("#googleNewRow").hidden = !cloudOn();
@@ -2075,7 +2088,7 @@
   $("#newName").addEventListener("input", () => setError("name", ""));
   $("#newForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const name = pendingGoogle ? googleName(pendingGoogle) : tidyName($("#newName").value);
+    const name = pendingGoogle && $("#newName").readOnly ? googleName(pendingGoogle) : tidyName($("#newName").value);
     // A Google name isn't checked: it may match someone who typed theirs, and the list marks which is which.
     const taken = name && !pendingGoogle && users().find((u) => u.name.toLowerCase() === name.toLowerCase());
     setError("name", !name ? tx("Please type your name. It's needed to keep your progress.", "Skriv dit navn. Det skal bruges til at gemme dine fremskridt.")
@@ -2216,19 +2229,26 @@
     const n = tidyName(u.displayName || (u.email || "").split("@")[0]);
     return (n.length > 20 ? n.split(/\s+/)[0] : n).slice(0, 20);
   };
-  const googleOf = (u) => ({ uid: u.uid, email: u.email || "" });
+  // Sign in with Apple (the iPhone/iPad app for App Store rule 4.8, and the website: user's requests, 2026-12-05): the same Firebase account and sync
+  // as Google; profile.google.provider = "apple" marks it, and the wording names Apple. Apple gives the name only
+  // the first time (kept as the account's display name); without one, the name is typed.
+  const isApple = (u) => !!u && ((u.providerData || []).some((x) => x && x.providerId === "apple.com") || u.provider === "apple");
+  const acctOf = (g) => (g && g.provider === "apple" ? "Apple" : "Google");
+  const googleOf = (u) => (isApple(u) ? { uid: u.uid, email: u.email || "", provider: "apple" } : { uid: u.uid, email: u.email || "" });
   let pendingGoogle = null; // signed in, with no progress saved yet: the new-user form asks only for the year
 
   // The new-user form for a Google user: the name is Google's and is shown but can't be edited.
   function setGoogle(u) {
     pendingGoogle = u;
-    const input = $("#newName");
-    input.readOnly = !!u;
-    input.classList.toggle("locked", !!u);
-    input.value = u ? googleName(u) : "";
+    const input = $("#newName"), lock = !!u && (!isApple(u) || !!u.displayName);
+    input.readOnly = lock;
+    input.classList.toggle("locked", lock);
+    input.value = lock ? googleName(u) : "";
     $("#googleAs").hidden = !u;
     $("#googleNewRow").hidden = !!u || !cloudOn();
-    if (u) $("#googleAsText").textContent = tx(`Your name comes from your Google account (${u.email}).`, `Dit navn kommer fra din Google-konto (${u.email}).`);
+    if (u) $("#googleAsText").textContent = !isApple(u) ? tx(`Your name comes from your Google account (${u.email}).`, `Dit navn kommer fra din Google-konto (${u.email}).`)
+      : lock ? tx(`Your name comes from your Apple ID${u.email ? ` (${u.email})` : ""}.`, `Dit navn kommer fra dit Apple-id${u.email ? ` (${u.email})` : ""}.`)
+      : tx("Signed in with Apple. Type the name to show in Typing Zen.", "Logget ind med Apple. Skriv det navn, der skal vises i Typing Zen.");
   }
   // From the home screen (iOS), the Google window can't open, so the app goes to Google's sign-in page itself and
   // Google sends it back with an ID token in the address (user's report, 2026-10-31); the browser keeps the window.
@@ -2248,7 +2268,7 @@
   // Back from Google: the token (or nothing, if they cancelled) is taken out of the address at once.
   function cameBack() {
     const h = new URLSearchParams(location.hash.slice(1));
-    if (!h.has("state")) return null;
+    if (!h.has("state")) return null; // Google's answer, or Apple's from the Worker (apple=1)
     let go = null;
     try { go = JSON.parse(localStorage.getItem(GOOGLE_BACK)); } catch {}
     const ours = !!go && go.state === h.get("state"); // not ours: the token still leaves the address (Hermes R50.1)
@@ -2256,10 +2276,59 @@
     history.replaceState(null, "", location.pathname + location.search);
     if (!ours) return null;
     const token = h.get("id_token");
+    if (go.apple) return { why: go.why, user: token ? appleCredential({ token, nonce: go.nonce, name: h.get("name") || "" })
+      : Promise.reject({ code: "popup-closed-by-user" }) };
     if (!token) return { why: go.why, user: Promise.reject({ code: "popup-closed-by-user" }) };
     return { why: go.why, user: loadCloud().then((c) => c.au.signInWithCredential(c.auth, c.au.GoogleAuthProvider.credential(token))).then((r) => r.user) };
   }
+  // The app signs in with Google itself (ASWebAuthenticationSession, the app's own Google client) and hands the ID token
+  // back through window.TZGoogle({token}) or ({cancel}) / ({error}); Firebase then signs in with it, as cameBack() does.
+  function signInByApp() {
+    return new Promise((ok, no) => {
+      window.TZGoogle = (r) => {
+        window.TZGoogle = null;
+        if (r && r.token) ok(r.token); else no({ code: r && r.cancel ? "popup-closed-by-user" : "app-sign-in-failed" });
+      };
+      window.webkit.messageHandlers.tz.postMessage({ google: true });
+    }).then((token) => loadCloud().then((c) => c.au.signInWithCredential(c.auth, c.au.GoogleAuthProvider.credential(token)))).then((r) => r.user);
+  }
+  // Sign in with Apple. In the iPhone/iPad app, the app's own (AuthenticationServices): window.TZApple({token, nonce,
+  // name} | {cancel} | {error}). On the website (2026-12-05) the page goes to Apple's sign-in page, Apple posts the
+  // answer to the board Worker (/apple), and the Worker sends it straight back here in the address (cameBack).
+  // APPLE_WEB is the Services ID registered with Apple for the website (public), with the Worker's /apple as return URL.
+  const APPLE_WEB = "io.github.trix69.typingzen.web";
+  async function signInApple(why) {
+    if (!IOS_APP) {
+      const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      const go = { state: BOARD_SITE + "." + rnd(), nonce: rnd(), why, apple: true };
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(go.nonce));
+      localStorage.setItem(GOOGLE_BACK, JSON.stringify(go));
+      location.assign("https://appleid.apple.com/auth/authorize?" + new URLSearchParams({ client_id: APPLE_WEB,
+        redirect_uri: BOARD_API + "/apple", response_type: "code id_token", response_mode: "form_post", scope: "name email",
+        state: go.state, nonce: Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("") }).toString().replace(/\+/g, "%20"));
+      return new Promise(() => {}); // the page is leaving
+    }
+    return new Promise((ok, no) => {
+      window.TZApple = (r) => {
+        window.TZApple = null;
+        if (r && r.token) ok(r); else no({ code: r && r.cancel ? "popup-closed-by-user" : "app-sign-in-failed", apple: true });
+      };
+      window.webkit.messageHandlers.tz.postMessage({ apple: true });
+    }).then(appleCredential);
+  }
+  // Apple's ID token (with the nonce it was asked for) signs in to Firebase; a first sign-in's name becomes the
+  // account's display name, so later sign-ins and other devices have it too.
+  async function appleCredential(r) {
+    const c = await loadCloud();
+    let user;
+    try { ({ user } = await c.au.signInWithCredential(c.auth, new c.au.OAuthProvider("apple.com").credential({ idToken: r.token, rawNonce: r.nonce }))); }
+    catch (e) { throw { code: (e && e.code) || "", apple: true }; } // the message names Apple
+    const name = tidyName(r.name || "");
+    if (name && !user.displayName) { try { await c.au.updateProfile(user, { displayName: name }); } catch { /* typed instead */ } }
+    return user;
+  }
   async function signInGoogle(why) {
+    if (IOS_APP) return signInByApp();
     if (homeApp()) return signInByPage(why);
     const c = await loadCloud();
     const provider = new c.au.GoogleAuthProvider();
@@ -2269,6 +2338,8 @@
   const signInError = (e) => {
     const code = (e && e.code) || "";
     if (/popup-closed-by-user|cancelled-popup-request/.test(code)) return "";
+    if (e && e.apple) return navigator.onLine ? tx("Couldn't sign in with Apple. Please try again.", "Kunne ikke logge ind med Apple. Prøv igen.")
+      : tx("You're offline. Signing in with Apple needs the internet.", "Du er offline. Det kræver internet at logge ind med Apple.");
     if (/popup-blocked/.test(code)) return tx("The Google window was blocked. Allow pop-ups for this site and try again.", "Google-vinduet blev blokeret. Tillad pop op-vinduer for denne side, og prøv igen.");
     return navigator.onLine ? tx("Couldn't sign in with Google. Please try again.", "Kunne ikke logge ind med Google. Prøv igen.")
       : tx("You're offline. Signing in with Google needs the internet.", "Du er offline. Det kræver internet at logge ind med Google.");
@@ -2282,11 +2353,11 @@
       const u = await (back || signInGoogle("start"));
       const c = await keepSignIn(u);
       const mine = users().find((x) => x.google && x.google.uid === u.uid);
-      if (mine) { mine.name = googleName(u); return useProfile(mine.id); }
+      if (mine) { if (!isApple(u) || u.displayName) mine.name = googleName(u); return useProfile(mine.id); }
       const snap = await c.fs.getDoc(c.fs.doc(c.db, CLOUD, u.uid));
       if (snap.exists()) {
         const r = snap.data(), id = newId();
-        store.users[id] = { ...DEFAULTS(), ...pickShared(r.p || {}), name: googleName(u), google: googleOf(u), id,
+        store.users[id] = { ...DEFAULTS(), ...pickShared(r.p || {}), name: googleName(u) || "Me", google: googleOf(u), id,
           created: new Date().toISOString(), updated: r.updated || "", resetAt: r.resetAt || "" };
         return useProfile(id); // the sessions come with the first sync
       }
@@ -2305,8 +2376,12 @@
   // the same click, so the browser still allows Google's window. Escape, Cancel or a click outside closes it.
   const gSheet = $("#gSheet");
   let gThen = null, gOpener = null;
-  function askGoogle(then) {
+  // Text in .by-google / .by-apple spans (translated like the rest of the page): one shows, for the account kind.
+  const byAcct = (root, apple) => { for (const el of root.querySelectorAll(".by-google, .by-apple")) el.hidden = el.classList.contains("by-apple") !== apple; };
+  function askGoogle(then, apple = false) {
     gThen = then; gOpener = document.activeElement;
+    byAcct(gSheet, apple);
+    gSheet.setAttribute("aria-describedby", apple ? "gTextApple" : "gText");
     gSheet.hidden = false;
     document.addEventListener("keydown", onGKey, true);
     $("#gContinue").focus();
@@ -2323,6 +2398,11 @@
   $("#gContinue").addEventListener("click", () => { const then = gThen; closeGoogle(); if (then) then(); });
   $("#googleNew").addEventListener("click", () => askGoogle(() => googleStart($("#googleNew"))));
   $("#googleSwitch").addEventListener("click", () => askGoogle(() => googleStart($("#googleSwitch"))));
+  const askApple = (then) => askGoogle(then, true);
+  for (const id of ["appleNew", "appleSwitch"]) {
+    const b = $("#" + id);
+    if (b) b.addEventListener("click", () => askApple(() => googleStart(b, signInApple("start"))));
+  }
   $("#googleUndo").addEventListener("click", () => { setGoogle(null); $("#newName").focus(); });
 
   // Syncing. Nothing is lost when two devices were used apart: sessions are joined (by when they ended),
@@ -2483,23 +2563,26 @@
     $("#logoutBtn").textContent = profile.google ? tx("Log out", "Log ud") : tx("Remove account", "Fjern konto");
     $("#eraseBtn").hidden = !g || !$("#eraseConfirm").hidden;
     if (!g) return;
-    const cs = profile.cloud || {}, email = profile.google.email;
+    const cs = profile.cloud || {}, email = profile.google.email, acct = acctOf(profile.google);
     const at = cs.at ? new Date(cs.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
     $("#syncNote").textContent = {
-      busy: tx("Syncing with Google…", "Synkroniserer med Google …"),
-      out: tx(`Not syncing: sign in with Google as ${email} again.`, `Synkroniserer ikke: log ind med Google som ${email} igen.`),
+      busy: tx(`Syncing with ${acct}…`, `Synkroniserer med ${acct} …`),
+      out: tx(`Not syncing: sign in with ${acct} as ${email} again.`, `Synkroniserer ikke: log ind med ${acct} som ${email} igen.`),
       offline: tx("Offline. Progress is kept on this device and syncs when you're back online.", "Offline. Fremskridt gemmes på denne enhed og synkroniseres, når du er online igen."),
       error: tx("Couldn't sync just now. It will try again.", "Kunne ikke synkronisere lige nu. Det prøves igen."),
-    }[cs.state] || (at ? tx(`Synced with Google (${email}) at ${at}.`, `Synkroniseret med Google (${email}) kl. ${at}.`)
-      : tx(`Signed in with Google (${email}).`, `Logget ind med Google (${email}).`));
+    }[cs.state] || (at ? tx(`Synced with ${acct} (${email}) at ${at}.`, `Synkroniseret med ${acct} (${email}) kl. ${at}.`)
+      : tx(`Signed in with ${acct} (${email}).`, `Logget ind med ${acct} (${email}).`));
     $("#syncSignIn").hidden = cs.state !== "out";
+    byAcct($("#syncSignIn"), acct === "Apple");
+    byAcct($("#eraseBtn"), acct === "Apple");
   }
   async function syncSignIn(back) {
     try {
-      const u = await (back || signInGoogle("sync"));
+      const u = await (back || (profile.google.provider === "apple" ? signInApple("sync") : signInGoogle("sync")));
       if (u.uid !== profile.google.uid) {
-        $("#syncNote").textContent = tx(`That's a different Google account (${u.email}). Sign in as ${profile.google.email}.`,
-          `Det er en anden Google-konto (${u.email}). Log ind som ${profile.google.email}.`);
+        const a = acctOf(profile.google);
+        $("#syncNote").textContent = tx(`That's a different ${a} account (${u.email}). Sign in as ${profile.google.email}.`,
+          `Det er en anden ${a}-konto (${u.email}). Log ind som ${profile.google.email}.`);
         return;
       }
       await keepSignIn(u);
@@ -2509,7 +2592,7 @@
       if (m) $("#syncNote").textContent = m;
     }
   }
-  $("#syncSignIn").addEventListener("click", () => askGoogle(() => syncSignIn()));
+  $("#syncSignIn").addEventListener("click", () => (profile.google && profile.google.provider === "apple" ? askApple(() => syncSignIn()) : askGoogle(() => syncSignIn())));
   // ---------- Sharing: words tested this week, among everyone who shares ----------
   // User's requests, 2026-11-03. After a Spelling Bee a Google user who hasn't decided is asked "Would you like to
   // share and view your result?" (Yes / No / Don't remind me again); Settings has a Yes/No toggle; a user who
@@ -2682,7 +2765,7 @@
     const all = users(), who = all.some((u) => u.google) ? "google" : all.length ? "typed" : "none";
     // Plain text (the Worker parses it as JSON either way): a "simple" request needs no CORS preflight round trip.
     boardCall("/hit", { method: "POST", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ site: BOARD_SITE, id, c: homeApp() ? "pwa" : "web", v: $("#appVersion").textContent.trim(), u: who }) });
+      body: JSON.stringify({ site: BOARD_SITE, id, c: IOS_APP ? "ios" : homeApp() ? "pwa" : "web", v: $("#appVersion").textContent.trim(), u: who }) });
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && hitAt && Date.now() - hitAt > 6 * 3600e3) countLaunch(); });
   window.addEventListener("online", () => boardRetry());
@@ -2978,7 +3061,8 @@
       const all = await eraseCloud(p);
       if (sheet.hidden) return leaveErased(p); // Settings was closed while it ran: finish now
       $("#syncNote").textContent = tx("Deleted from Google: nothing is synced any more.", "Slettet hos Google: intet synkroniseres mere."); // not "Synced …" (R88.1)
-      showErase(3, all ? tx(`${p.name}'s data has been deleted from Google's servers, with the Google sign-in for Typing Zen.`, `${owner(p.name)} data er slettet fra Googles servere, med Google-login til Typing Zen.`)
+      const a = acctOf(p.google);
+      showErase(3, all ? tx(`${p.name}'s data has been deleted from Google's servers, with the ${a} sign-in for Typing Zen.`, `${owner(p.name)} data er slettet fra Googles servere, med ${a}-login til Typing Zen.`)
         : tx(`${p.name}'s progress has been deleted from Google's servers. Google's sign-in record for Typing Zen couldn't be removed from here: e-mail trinks.wang@gmail.com and it will be.`,
           `${owner(p.name)} fremskridt er slettet fra Googles servere. Googles login-post for Typing Zen kunne ikke fjernes herfra: skriv til trinks.wang@gmail.com, så bliver den slettet.`));
     } catch (e) {
