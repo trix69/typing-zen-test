@@ -2710,9 +2710,21 @@
       })(), 4000); // not reachable now (or too slow): tried again next time
     }
     for (const d of Object.keys(days)) days[d] = Math.min(days[d], 500); // the Worker's cap per day (Hermes R91.1), after merging
-    const r = await boardCall("/board", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ site: BOARD_SITE, id, name: maskName(u.name), days, key: u.boardKey }) });
+    const post = (token) => boardCall("/board", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ site: BOARD_SITE, id, name: maskName(u.name), days, key: u.boardKey, ...(token ? { token } : {}) }) });
+    let r = await post();
     if (!r) return false;
+    // Refused: another device of this account made the row with its own key (each made one before the sync met; Luke's
+    // row was stuck so from 2026-11-13 to 2026-12-05). The account's sign-in proves the row is ours: the Worker then
+    // takes this device's key, and the sync carries it to the account's other devices.
+    if (r.status === 403 && u.google) {
+      const token = await accountToken(u);
+      if (token) {
+        r = await post(token);
+        if (!r) return false;
+        if (r.status === 200 && u === profile) stamp("boardKey");
+      }
+    }
     if (r.status === 403 && u.google && again && u === profile) {
       // Another device of this account made the row with its key first: the sync brings that key here.
       await syncNow(!chosen); while (syncing) await syncing.catch(() => {});
@@ -2726,19 +2738,28 @@
   }
   // Takes a row off the board. If the Worker can't be reached, the request waits in store.boardGone (it survives
   // the user being removed from this device) and is sent later.
+  // The signed-in account's Firebase ID token (for the Worker to check a g: row is this account's), or null.
+  async function accountToken(u) {
+    if (!u.google || !cloudOn()) return null;
+    return (await within((async () => {
+      const c = await userCloud(u.google.uid), me = c.auth.currentUser;
+      return me && me.uid === u.google.uid && typeof me.getIdToken === "function" ? await me.getIdToken() : null;
+    })(), 5000)) || null;
+  }
   async function boardDelete(u) {
     const id = boardId(u), key = u.boardKey;
     u.boardPending = false;
-    if (!id || !key) return true;
+    if (!id || (!key && !u.google)) return true; // a typed-name user without a key never wrote a row
     if (u.google && cloudOn()) {
       try {
         const c = await userCloud(u.google.uid);
         if (c.auth.currentUser && c.auth.currentUser.uid === u.google.uid) { const b = c.fs.writeBatch(c.db); b.delete(c.fs.doc(c.db, BOARD, u.google.uid)); await b.commit(); }
       } catch { /* the Firestore copy is no longer read */ }
     }
-    const r = await boardCall(`/board/${encodeURIComponent(id)}?site=${BOARD_SITE}`, { method: "DELETE", headers: { "X-Board-Key": key } });
+    const token = await accountToken(u); // a row made with another device's key goes too (Delete my data)
+    const r = await boardCall(`/board/${encodeURIComponent(id)}?site=${BOARD_SITE}`, { method: "DELETE", headers: { "X-Board-Key": key || "", ...(token ? { "X-Board-Token": token } : {}) } });
     if (r && r.status === 200) return true;
-    store.boardGone = [...(store.boardGone || []).filter((x) => x.id !== id), { id, key }];
+    if (key) store.boardGone = [...(store.boardGone || []).filter((x) => x.id !== id), { id, key }]; // retried with the key
     saveLocal();
     return false;
   }
@@ -3039,7 +3060,7 @@
     const ref = fs.doc(c.db, CLOUD, p.google.uid);
     const refs = (await fs.getDocs(fs.collection(ref, "sessions"))).docs.map((d) => d.ref);
     refs.push(fs.doc(c.db, BOARD, p.google.uid), ref);
-    if (p.boardKey) await boardDelete(p); // the row on the Worker too (kept in store.boardGone and retried if it can't be reached)
+    await boardDelete(p); // the row on the Worker too, even one another device made (the account's token proves it) (kept in store.boardGone and retried if it can't be reached)
     for (let i = 0; i < refs.length; i += 400) {
       const b = fs.writeBatch(c.db);
       for (const r of refs.slice(i, i + 400)) b.delete(r);
