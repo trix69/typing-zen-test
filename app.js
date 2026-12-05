@@ -1981,7 +1981,8 @@
         const full = days[i].d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
         const said = tx(`${full}: ${pct(n)}% mastered (${n} word${n === 1 ? "" : "s"})`, `${full}: ${pct(n)}% mestret (${n} ord)`);
         return `<span class="pt" style="left:${pts[i][0]}%;top:${pts[i][1]}%" title="${said}" role="img" aria-label="${said}"><i></i>` +
-          (i === 6 ? `<b>${pct(n)}%</b>` : "") + `</span>`;
+          // Today's point with its word count too (Trix, 2026-12-05): a drop from 2 words to 0 both read "0%" otherwise.
+          (i === 6 ? `<b>${pct(n)}% ${tx(`(${n} word${n === 1 ? "" : "s"})`, `(${n} ord)`)}</b>` : "") + `</span>`;
       }).join("");
   }
 
@@ -2308,13 +2309,35 @@
         state: go.state, nonce: Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("") }).toString().replace(/\+/g, "%20"));
       return new Promise(() => {}); // the page is leaving
     }
+    return appleNative().then(appleCredential);
+  }
+  // The app's own Apple sheet: { token, nonce, name, code } (code: a one-time authorization code, used to cancel the
+  // Apple sign-in when the account is deleted).
+  function appleNative() {
     return new Promise((ok, no) => {
       window.TZApple = (r) => {
         window.TZApple = null;
         if (r && r.token) ok(r); else no({ code: r && r.cancel ? "popup-closed-by-user" : "app-sign-in-failed", apple: true });
       };
       window.webkit.messageHandlers.tz.postMessage({ apple: true });
-    }).then(appleCredential);
+    });
+  }
+  // Deleting an Apple account in the app (App Store rule 5.1.1(v), 2026-12-05): Apple's sheet once more, which signs
+  // the account in afresh (so Firebase can delete it) and gives a code Firebase uses to cancel Typing Zen's Sign in
+  // with Apple (the key for that is in Firebase's Apple settings). true: cancelled; false: not (the data still goes).
+  // Throws { cancel } if the sheet is closed, and then nothing is deleted.
+  async function appleRevoke(p) {
+    let r;
+    try { r = await appleNative(); } catch (e) { throw { cancel: /closed/.test((e && e.code) || ""), code: "apple" }; }
+    const c = await userCloud(p.google.uid), me = c.auth.currentUser;
+    if (!me || me.uid !== p.google.uid) throw { code: "out" };
+    await c.au.reauthenticateWithCredential(me, new c.au.OAuthProvider("apple.com").credential({ idToken: r.token, rawNonce: r.nonce }));
+    if (!r.code) return false;
+    try {
+      const res = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=${FIREBASE.apiKey}`, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ providerId: "apple.com", tokenType: "CODE", token: r.code, idToken: await me.getIdToken() }) });
+      return res.ok;
+    } catch { return false; }
   }
   // Apple's ID token (with the nonce it was asked for) signs in to Firebase; a first sign-in's name becomes the
   // account's display name, so later sign-ins and other devices have it too.
@@ -3079,18 +3102,29 @@
     if (step === "3") return leaveErased(p);
     $("#eraseYes").disabled = true;
     try {
+      const apple = p.google.provider === "apple";
+      const revoked = apple && IOS_APP ? await appleRevoke(p) : null;
       const all = await eraseCloud(p);
+      // Apple's own record of Typing Zen: cancelled from the app; otherwise, where to stop it.
+      const appleNote = !apple ? "" : revoked ? tx(" Typing Zen's Sign in with Apple has been cancelled too.", " Typing Zens Log ind med Apple er også annulleret.")
+        : IOS_APP ? tx(" To stop Sign in with Apple for Typing Zen too: Settings → your name → Sign-In & Security → Sign in with Apple → Typing Zen → Stop Using.",
+          " For også at stoppe Log ind med Apple for Typing Zen: Indstillinger → dit navn → Log ind og sikkerhed → Log ind med Apple → Typing Zen → Stop med at bruge.")
+        : tx(" To stop Sign in with Apple for Typing Zen too: account.apple.com → Sign-In and Security → Sign in with Apple → Typing Zen website → Stop using.",
+          " For også at stoppe Log ind med Apple for Typing Zen: account.apple.com → Log ind og sikkerhed → Log ind med Apple → Typing Zen website → Stop med at bruge.");
       if (sheet.hidden) return leaveErased(p); // Settings was closed while it ran: finish now
       $("#syncNote").textContent = tx("Deleted from Google: nothing is synced any more.", "Slettet hos Google: intet synkroniseres mere."); // not "Synced …" (R88.1)
       const a = acctOf(p.google);
-      showErase(3, all ? tx(`${p.name}'s data has been deleted from Google's servers, with the ${a} sign-in for Typing Zen.`, `${owner(p.name)} data er slettet fra Googles servere, med ${a}-login til Typing Zen.`)
+      showErase(3, (all ? tx(`${p.name}'s data has been deleted from Google's servers, with the ${a} sign-in for Typing Zen.`, `${owner(p.name)} data er slettet fra Googles servere, med ${a}-login til Typing Zen.`)
         : tx(`${p.name}'s progress has been deleted from Google's servers. Google's sign-in record for Typing Zen couldn't be removed from here: e-mail trinks.wang@gmail.com and it will be.`,
-          `${owner(p.name)} fremskridt er slettet fra Googles servere. Googles login-post for Typing Zen kunne ikke fjernes herfra: skriv til trinks.wang@gmail.com, så bliver den slettet.`));
+          `${owner(p.name)} fremskridt er slettet fra Googles servere. Googles login-post for Typing Zen kunne ikke fjernes herfra: skriv til trinks.wang@gmail.com, så bliver den slettet.`)) + appleNote);
     } catch (e) {
       erasing = null;
       showErase(0);
-      $("#syncNote").textContent = !navigator.onLine ? tx("You're offline. Deleting your data from Google needs the internet.", "Du er offline. Det kræver internet at slette dine data hos Google.")
-        : e && e.code === "out" ? tx(`Sign in with Google as ${p.google.email} again first.`, `Log ind med Google som ${p.google.email} igen først.`)
+      if (e && e.cancel) return; // Apple's sheet closed: nothing deleted, nothing to say
+      $("#syncNote").textContent = e && e.code === "apple" ? tx("Couldn't confirm with Apple. Nothing was deleted; please try again.", "Kunne ikke bekræfte med Apple. Intet blev slettet; prøv igen.")
+        : e && e.code === "auth/user-mismatch" ? tx(`That's a different Apple ID. Confirm with the one used for ${p.name}.`, `Det er et andet Apple-id. Bekræft med det, der bruges til ${p.name}.`)
+        : !navigator.onLine ? tx("You're offline. Deleting your data from Google needs the internet.", "Du er offline. Det kræver internet at slette dine data hos Google.")
+        : e && e.code === "out" ? tx(`Sign in with ${acctOf(p.google)} as ${p.google.email} again first.`, `Log ind med ${acctOf(p.google)} som ${p.google.email} igen først.`)
         : tx("Couldn't delete just now. Nothing was changed on this device; please try again.", "Kunne ikke slette lige nu. Intet blev ændret på denne enhed; prøv igen.");
     } finally { $("#eraseYes").disabled = false; }
   });

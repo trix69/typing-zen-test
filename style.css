@@ -244,6 +244,7 @@ kbd {
 .master-chart .pt { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center; }
 .master-chart .pt i { width: 8px; height: 8px; border-radius: 50%; background: var(--bar-first); box-shadow: 0 0 0 2px var(--panel); }
 .master-chart .pt b { position: absolute; bottom: 100%; font: 600 0.75rem var(--font-mono); color: var(--fg); white-space: nowrap; }
+.master-chart .pt:last-child b { right: 2px; } /* today's "1% (2 words)" ends at its dot, inside the card */
 .tricky-list.mastered span { border-color: var(--bar-first); }
 .tricky-list.again span { border-color: var(--koi); }
 .week-chart .d { font: 500 0.75rem var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
