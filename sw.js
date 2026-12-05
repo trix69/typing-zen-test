@@ -102,8 +102,24 @@ self.addEventListener("install", (e) => {
     }));
     const c = await caches.open(VERSION);
     await Promise.all(got.map(([f, r]) => c.put(f, r)));
+    /* Pages from 1.20 or earlier never tell a waiting copy to go ahead: they expected it to take over by itself,
+       so their Check for updates hung on "Updating to …" (Trix's iPhone on 1.20-test, 2026-12-06). When the copy
+       in use is one of those (its app.js never sends "skipWaiting"), this one takes over at once, as they expect. */
+    if (await oldPages()) self.skipWaiting();
   })());
 });
+async function oldPages() {
+  for (const k of await caches.keys()) {
+    if (k === VERSION || !MINE(k)) continue;
+    const c = await caches.open(k);
+    for (const r of await c.keys()) {
+      if (!/\/app\.js(\?|$)/.test(new URL(r.url).pathname + new URL(r.url).search)) continue;
+      const res = await c.match(r);
+      return !!res && !(await res.text()).includes('"skipWaiting"');
+    }
+  }
+  return false;
+}
 self.addEventListener("message", (e) => { if (e.data === "skipWaiting") self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
