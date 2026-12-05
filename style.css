@@ -565,6 +565,18 @@ button.small { font-size: 0.85rem; padding: 4px 12px; border-radius: 10px; }
 .segc button + button { border-left: 1px solid var(--line); }
 .segc button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
 .segc button:focus-visible, .sheet-done:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* The "new version" window (like Violin Toolkit's): Later and Update side by side; while updating, a bar with
+   0-100 % instead of the buttons (user's request, 2026-12-06). */
+#updSheet { z-index: 140; }
+.upd-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.upd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.upd-row button { min-height: 46px; padding: 8px 10px; font: 700 16px var(--font-body); }
+#updSheet.upd-going .upd-row, #updSheet.upd-going .upd-note { display: none; }
+.upd-prog { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.upd-prog[hidden] { display: none; }
+.upd-bar { flex: 1; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 12%, transparent); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .15s linear; }
+.upd-pct { min-width: 3.2em; text-align: right; font: 600 15px var(--font-body); font-variant-numeric: tabular-nums; }
 /* "Version x · Check for updates" (like Violin Toolkit's): a quiet text button. */
 .ver {
   display: block; margin: 12px auto 0; padding: 6px 10px; min-height: 32px; border: 0; border-radius: 8px;

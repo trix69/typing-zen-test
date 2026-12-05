@@ -169,6 +169,7 @@ const DA_TEXT = {
   "New version": "Ny version",
   "Update": "Opdater",
   "Later": "Senere",
+  "Your progress and settings are kept.": "Dine fremskridt og indstillinger bevares.",
   "Done": "Færdig",
   "Device": "Enhed",
   "Open this page in Safari.": "Åbn denne side i Safari.",

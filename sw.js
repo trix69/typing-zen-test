@@ -1,17 +1,17 @@
 /* Typing Zen service worker, written by tools/make_sw.py: do not edit by hand.
    It keeps an offline copy of every file the app uses. VERSION changes whenever any of them does. */
-const VERSION = "typing-zen-test-b139f437e9";
+const VERSION = "typing-zen-test-7a11cc67dd";
 /* Only this site's caches: the live and test sites share trix69.github.io, so never touch the other's. */
 const MINE = (k) => /^typing\-zen\-test\-[0-9a-f]{10}$/.test(k);
 const FILES = [
   "./",
   "index.html",
-  "style.css?v=ca9460e664",
-  "words.js?v=ca9460e664",
-  "words-da.js?v=ca9460e664",
-  "words-zh.js?v=ca9460e664",
-  "data.js?v=ca9460e664",
-  "app.js?v=ca9460e664",
+  "style.css?v=5b449cc2f4",
+  "words.js?v=5b449cc2f4",
+  "words-da.js?v=5b449cc2f4",
+  "words-zh.js?v=5b449cc2f4",
+  "data.js?v=5b449cc2f4",
+  "app.js?v=5b449cc2f4",
   "manifest.webmanifest",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2",
   "fonts/atkinson-hyperlegible-latin-700-normal.woff2",
@@ -80,12 +80,29 @@ const FILES = [
   "sounds/yellow/release/SPACE.mp3"
 ];
 self.addEventListener("install", (e) => {
-  /* Everything at once, so a half-saved copy is never used; the old copy stays until this one is complete.
+  /* Everything at once, so a half-saved copy is never used: every file is downloaded first and only then saved,
+     and the old copy stays until this one is complete. Each download tells this site's open pages how far it has
+     got, for the update window's progress bar (user's request, 2026-12-06); the scope keeps the live and test
+     sites' messages apart (they share trix69.github.io).
      A new copy then waits: it takes over only when the page asks (Update in the app, user's request 2026-11-12:
      Later keeps this build), or by itself once every page of the app is closed. The first copy has nothing to
      wait for. */
-  e.waitUntil(caches.open(VERSION)
-    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
+  e.waitUntil((async () => {
+    let done = 0;
+    const tell = async () => {
+      const n = done;
+      for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: "window" }))
+        c.postMessage({ tzSaving: n / FILES.length, scope: self.registration.scope });
+    };
+    const got = await Promise.all(FILES.map(async (f) => {
+      const r = await fetch(new Request(f, { cache: "reload" }));
+      if (!r.ok) throw new Error(f + " " + r.status);
+      done++; tell().catch(() => {});
+      return [f, r];
+    }));
+    const c = await caches.open(VERSION);
+    await Promise.all(got.map(([f, r]) => c.put(f, r)));
+  })());
 });
 self.addEventListener("message", (e) => { if (e.data === "skipWaiting") self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

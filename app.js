@@ -1599,17 +1599,36 @@
   // The release on the site when it is newer than this page, else null; throws when the site can't be reached
   // (offline, or the single-file copy). A different build stamp counts as newer (test builds keep the number).
   const verNum = (v) => String(v).split(".").reduce((n, p, i) => n + (+p || 0) / 1000 ** i, 0);
+  // The iPhone/iPad app (its page is the website's address, so version.json is the live site's) compares
+  // version.json's "appstore": the version Apple has approved (APPSTORE_VERSION, set when a build is approved),
+  // so it never asks for one the App Store doesn't have yet.
   async function newerVersion() {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     const live = await r.json(), mine = $("#appVersion");
+    if (IOS_APP) return live.appstore && verNum(live.appstore) > verNum(mine.textContent) ? { version: live.appstore, build: "appstore-" + live.appstore } : null;
     return (mine.dataset.build ? live.build !== mine.dataset.build : verNum(live.version) > verNum(mine.textContent)) ? live : null;
   }
+  const APP_STORE = "itms-apps://apps.apple.com/app/id6843231060";
   // With the offline copy (sw.js), fetches the new copy into the device and reloads; without one, opens the new
   // version with ?v= in the address, so the browser fetches fresh files instead of reusing old ones.
-  async function updateTo(live) {
+  // prog(0-100) moves the window's bar: the new copy's downloads (the service worker reports each file) fill
+  // 5-90 %, a copy saved earlier jumps ahead, and taking over is 100 %; the reload waits for the bar to be full.
+  async function updateTo(live, prog = () => {}, full = async () => {}) {
     const sw = navigator.serviceWorker, reg = sw && sw.controller && (await sw.getRegistration());
-    if (reg && !(await newCopy(reg))) {
+    let ease = 0;
+    const easeT = setInterval(() => { ease += (30 - ease) * 0.06; prog(ease); }, 120); // until the first report
+    const heard = (e) => {
+      const d = e.data || {};
+      if (reg && typeof d.tzSaving === "number" && d.scope === reg.scope) { clearInterval(easeT); prog(5 + 85 * d.tzSaving); }
+    };
+    if (sw) sw.addEventListener("message", heard);
+    const took = reg ? await newCopy(reg) : true;
+    clearInterval(easeT);
+    if (sw) sw.removeEventListener("message", heard);
+    prog(100);
+    await full();
+    if (reg && !took) {
       // No new copy came (an old sw.js, say): drop this site's saved copies so the reload fetches everything.
       const mine = new RegExp("^" + CACHE_PREFIX + "[0-9a-f]{10}$");
       await Promise.all((await caches.keys()).filter((k) => mine.test(k)).map((k) => caches.delete(k)));
@@ -1619,7 +1638,6 @@
   }
   $("#verBtn").addEventListener("click", async () => {
     const msg = $("#verMsg");
-    if (IOS_APP) { msg.textContent = tx("Updates come from the App Store", "Opdateringer kommer fra App Store"); return; }
     msg.textContent = tx("Checking…", "Søger…");
     try {
       const live = await newerVersion();
@@ -1641,7 +1659,6 @@
   const updSheet = $("#updSheet");
   let updPending = null, updOffered = "", updLast = 0, updOpener = null;
   async function autoCheck() {
-    if (IOS_APP) return; // the App Store updates the app
     if (!autoUpd() || document.hidden || Date.now() - updLast < 6 * 3600e3) return;
     if (navigator.onLine === false) return; // offline: no request at all; tried again on the next return
     updLast = Date.now();
@@ -1662,23 +1679,52 @@
     const busy = document.hidden || typing || ($("#welcome").hidden && $("#home").hidden) || [...document.querySelectorAll(".sheet")].some((el) => !el.hidden && !(force && el === sheet));
     if (busy) { setTimeout(() => askUpdate(live, force), 5000); return; }
     updPending = live; updOffered = live.build || live.version;
-    $("#updMsg").textContent = tx(`Version ${live.version} is ready. Update now?`, `Version ${live.version} er klar. Vil du opdatere nu?`);
+    $("#updTitle").textContent = tx("New version", "Ny version");
+    $("#updMsg").textContent = IOS_APP ? tx(`Version ${live.version} is on the App Store.`, `Version ${live.version} er i App Store.`)
+      : tx(`Version ${live.version} is ready. Update now?`, `Version ${live.version} er klar. Vil du opdatere nu?`);
+    $("#updNow").textContent = IOS_APP ? tx("Update on the App Store", "Opdater i App Store") : tx("Update", "Opdater");
     updOpener = document.activeElement;
     updSheet.hidden = false;
     document.addEventListener("keydown", onUpdKey, true);
     $("#updNow").focus();
   }
-  function onUpdKey(e) { trapFor(updSheet, closeUpd)(e); }
+  function onUpdKey(e) {
+    if (updSheet.classList.contains("upd-going")) { if (e.key === "Escape" || e.key === "Tab") e.preventDefault(); return; }
+    trapFor(updSheet, closeUpd)(e);
+  }
   function closeUpd() {
+    if (updSheet.classList.contains("upd-going")) return; // updating: it ends in the reload
     updSheet.hidden = true;
     document.removeEventListener("keydown", onUpdKey, true);
     try { updOpener.focus(); } catch { /* it has gone */ }
   }
   $("#updLater").addEventListener("click", closeUpd);
   updSheet.addEventListener("click", (e) => { if (e.target === updSheet) closeUpd(); });
+  // Update: the App Store app opens the app's page (the store updates it); the website keeps the window open with
+  // "Updating…" and a 0-100 % bar (user's request, 2026-12-06, like Violin Toolkit). The bar moves at most 2 % per
+  // 30 ms, so it is seen even when the new copy was saved already.
   $("#updNow").addEventListener("click", () => {
-    closeUpd();
-    if (updPending) updateTo(updPending).catch(() => location.reload());
+    if (!updPending) return closeUpd();
+    if (IOS_APP) { closeUpd(); location.href = APP_STORE; return; }
+    if (updSheet.classList.contains("upd-going")) return;
+    updSheet.classList.add("upd-going");
+    $("#updTitle").textContent = tx("Updating…", "Opdaterer…");
+    $("#updMsg").textContent = tx(`Version ${updPending.version}`, `Version ${updPending.version}`);
+    $("#updProg").hidden = false;
+    $("#updCard").focus();
+    const fill = $("#updFill"), pct = $("#updPct"), bar = $("#updBar");
+    let shown = 0, target = 0, tick = null, onFull = null;
+    const draw = () => { fill.style.width = shown.toFixed(1) + "%"; pct.textContent = Math.floor(shown) + "%"; bar.setAttribute("aria-valuenow", Math.floor(shown)); };
+    const prog = (v) => {
+      target = Math.max(target, Math.min(100, v));
+      if (!tick) tick = setInterval(() => {
+        shown = Math.min(target, shown + 2); draw();
+        if (shown >= 100) { clearInterval(tick); tick = null; if (onFull) onFull(); }
+      }, 30);
+    };
+    const full = () => new Promise((ok) => { if (shown >= 100) ok(); else onFull = ok; }).then(() => new Promise((ok) => setTimeout(ok, 350)));
+    draw();
+    updateTo(updPending, prog, full).catch(() => location.reload());
   });
   $("#segUpd").addEventListener("click", (e) => {
     const b = e.target.closest("button");
