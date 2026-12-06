@@ -1275,6 +1275,18 @@
   // come from the App Store, and Settings has no Home Screen steps, GitHub star or Buy me a coffee (App Store rules
   // for payments and for children's apps).
   const IOS_APP = window.TZiOSApp === true && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tz);
+  // Get the iPhone app (user's request, 2026-12-06, like Violin Toolkit's): Safari on an iPhone or iPad shows Apple's
+  // banner (the apple-itunes-app meta); other browsers there (Chrome, Firefox, Edge, in-app browsers such as WeChat or
+  // Instagram) get this button next to View stats instead. Not in the app, not from the Home Screen. Set before
+  // translatePage reads the page's text, so the iPad wording has its Danish too.
+  (() => {
+    const ua = navigator.userAgent || "";
+    const other = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|YaBrowser|DuckDuckGo|GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger|QQ\/|Weibo|Twitter|Snapchat/i.test(ua) || !/Safari\//.test(ua);
+    const home = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!IOS || !other || home || IOS_APP || window.TZiOSApp) return;
+    if (!/iPhone|iPod/.test(ua)) $("#getAppTxt").textContent = "Get the iPad app"; // an iPad asks for desktop sites (Macintosh)
+    $("#getApp").hidden = false;
+  })();
   if (IOS_APP) {
     document.documentElement.classList.add("ios-app");
     for (const id of ["installRow", "lblStar", "starLink", "lblSup", "lblUpd", "segUpd"]) { const el = document.getElementById(id); if (el) el.hidden = true; }

@@ -50,7 +50,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 }
 </script>
 <!-- /pwa -->
-<link rel="stylesheet" href="style.css?v=5b449cc2f4">
+<link rel="stylesheet" href="style.css?v=39624b60d7">
 </head>
 <body>
 <div class="test-ribbon" aria-hidden="true">TEST</div>
@@ -146,6 +146,8 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
       <div class="today-row">
         <p class="today" id="todayStats"></p>
         <button type="button" class="ghost small" id="statsBtn">View stats</button>
+        <!-- Get the iPhone app (like Violin Toolkit's): iPhone/iPad browsers other than Safari, which shows Apple's banner -->
+        <a class="ghost small get-app" id="getApp" href="https://apps.apple.com/app/id6843231060" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M12 7v6.5"/><path d="M9.2 10.8 12 13.6l2.8-2.8"/></svg><span id="getAppTxt">Get the iPhone app</span></a>
       </div>
       <div class="history">
         <p class="stats" id="homeStats"></p>
@@ -315,7 +317,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
       <button type="button" role="radio" aria-checked="true" data-upd="on">On</button>
       <button type="button" role="radio" aria-checked="false" data-upd="off">Off</button>
     </div>
-    <button type="button" class="ver" id="verBtn"><span>Version <span id="appVersion" data-build="5b449cc2f4">1.24-test</span></span> · <span id="verMsg">Check for updates</span></button>
+    <button type="button" class="ver" id="verBtn"><span>Version <span id="appVersion" data-build="39624b60d7">1.24-test</span></span> · <span id="verMsg">Check for updates</span></button>
     </div>
     <button type="button" class="sheet-done" id="sheetDone">Done</button>
   </div>
@@ -437,10 +439,10 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     </div>
   </div>
 </div>
-<script src="words.js?v=5b449cc2f4"></script>
-<script src="words-da.js?v=5b449cc2f4"></script>
-<script src="words-zh.js?v=5b449cc2f4"></script>
-<script src="data.js?v=5b449cc2f4"></script>
-<script src="app.js?v=5b449cc2f4"></script>
+<script src="words.js?v=39624b60d7"></script>
+<script src="words-da.js?v=39624b60d7"></script>
+<script src="words-zh.js?v=39624b60d7"></script>
+<script src="data.js?v=39624b60d7"></script>
+<script src="app.js?v=39624b60d7"></script>
 </body>
 </html>

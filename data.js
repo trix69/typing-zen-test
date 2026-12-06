@@ -100,6 +100,8 @@ const DA_TEXT = {
   "Settings": "Indstillinger",
   "Hi,": "Hej,",
   "View stats": "Se statistik",
+  "Get the iPhone app": "Hent iPhone-appen",
+  "Get the iPad app": "Hent iPad-appen",
   "Spelling level": "Staveniveau",
   "Choose a game": "Vælg et spil",
   "Warm-up": "Opvarmning",

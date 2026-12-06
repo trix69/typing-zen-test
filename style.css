@@ -340,6 +340,10 @@ a.howto-btn { text-decoration: none; box-sizing: border-box; }
 .link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .sync-row { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 button.small { font-size: 0.85rem; padding: 4px 12px; border-radius: 10px; }
+/* Get the iPhone app: the View stats look, as a link with a phone icon */
+a.get-app { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 12px; border-radius: 10px; text-decoration: none; }
+.get-app[hidden] { display: none; }
+.get-app svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .danger { background: var(--bad); color: var(--bg); border: 1px solid var(--bad); font-weight: 700; }
 
 .block { display: flex; flex-direction: column; gap: 10px; }
