@@ -1611,17 +1611,37 @@
   // The release on the site when it is newer than this page, else null; throws when the site can't be reached
   // (offline, or the single-file copy). A different build stamp counts as newer (test builds keep the number).
   const verNum = (v) => String(v).split(".").reduce((n, p, i) => n + (+p || 0) / 1000 ** i, 0);
-  // The iPhone/iPad app (its page is the website's address, so version.json is the live site's) compares
-  // version.json's "appstore": the version Apple has approved (APPSTORE_VERSION, set when a build is approved),
-  // so it never asks for one the App Store doesn't have yet.
-  async function newerVersion() {
+  // The iPhone/iPad app (like Violin Toolkit's, user's request 2026-12-07) asks two places and takes the higher:
+  // the App Store itself (the app looks it up, storeVersion below; a page can't read Apple's lookup) and the live
+  // site's version.json "appstore" (APPSTORE_VERSION, raised when Apple approves a build: Apple's lookup can lag a
+  // day). So it never offers a version the App Store doesn't have, and a forgotten APPSTORE_VERSION still works.
+  async function siteVersion() {
     const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
-    const live = await r.json(), mine = $("#appVersion");
-    if (IOS_APP) return live.appstore && verNum(live.appstore) > verNum(mine.textContent) ? { version: live.appstore, build: "appstore-" + live.appstore } : null;
+    return r.json();
+  }
+  // Apple's answer through the app: "1.25", or null (no answer in 12 s, a lookup that failed, an app build without
+  // the lookup: 1.24 and older ignore the message).
+  const storeVersion = () => new Promise((ok) => {
+    const done = (v) => { if (window.TZStoreVersion === done) window.TZStoreVersion = null; ok(/^[0-9]+(\.[0-9]+)*$/.test(v || "") ? v : null); };
+    try {
+      window.TZStoreVersion = done;
+      setTimeout(() => { if (window.TZStoreVersion === done) done(""); }, 12000);
+      window.webkit.messageHandlers.tz.postMessage({ storeVersion: APP_STORE_ID });
+    } catch { done(""); }
+  });
+  async function newerVersion() {
+    const mine = $("#appVersion");
+    if (IOS_APP) {
+      const [live, store] = await Promise.all([siteVersion().catch(() => null), storeVersion()]);
+      const a = live && live.appstore, v = [a, store].filter(Boolean).sort((x, y) => verNum(y) - verNum(x))[0];
+      if (!v) { if (!live) throw new Error("offline"); return null; }
+      return verNum(v) > verNum(mine.textContent) ? { version: v, build: "appstore-" + v } : null;
+    }
+    const live = await siteVersion();
     return (mine.dataset.build ? live.build !== mine.dataset.build : verNum(live.version) > verNum(mine.textContent)) ? live : null;
   }
-  const APP_STORE = "itms-apps://apps.apple.com/app/id6843231060";
+  const APP_STORE_ID = "6843231060", APP_STORE = "itms-apps://apps.apple.com/app/id" + APP_STORE_ID;
   // With the offline copy (sw.js), fetches the new copy into the device and reloads; without one, opens the new
   // version with ?v= in the address, so the browser fetches fresh files instead of reusing old ones.
   // prog(0-100) moves the window's bar: the new copy's downloads (the service worker reports each file) fill
