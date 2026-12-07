@@ -1677,7 +1677,7 @@
       const live = await newerVersion();
       if (!live) { msg.textContent = tx("Up to date", "Du har den nyeste version"); return; }
       // It asks, like the automatic check (user's request, 2026-11-12): Update installs, Later keeps this build.
-      msg.textContent = tx(`${live.version} is ready`, `${live.version} er klar`);
+      msg.textContent = IOS_APP ? tx(`Version ${live.version} available`, `Version ${live.version} tilgængelig`) : tx(`${live.version} is ready`, `${live.version} er klar`);
       askUpdate(live, true);
     } catch {
       msg.textContent = navigator.onLine === false ? tx("Can't check while offline", "Kan ikke søge uden internet") : tx("Can't check here", "Kan ikke søge her");
@@ -1714,7 +1714,8 @@
     if (busy) { setTimeout(() => askUpdate(live, force), 5000); return; }
     updPending = live; updOffered = live.build || live.version;
     $("#updTitle").textContent = tx("New version", "Ny version");
-    $("#updMsg").textContent = IOS_APP ? tx(`Version ${live.version} is on the App Store.`, `Version ${live.version} er i App Store.`)
+    // The app's wording is Violin Toolkit's (user's request, 2026-12-08).
+    $("#updMsg").textContent = IOS_APP ? tx(`Version ${live.version} is available.`, `Version ${live.version} er tilgængelig.`)
       : tx(`Version ${live.version} is ready. Update now?`, `Version ${live.version} er klar. Vil du opdatere nu?`);
     $("#updNow").textContent = IOS_APP ? tx("Update on the App Store", "Opdater i App Store") : tx("Update", "Opdater");
     updOpener = document.activeElement;
