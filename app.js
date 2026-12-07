@@ -1502,8 +1502,8 @@
     $("#clearBtn").hidden = !!step || (!profile.rounds && !Object.keys(profile.tricky).length && !profile.sessions.length);
     if (!step) return;
     $("#clearAsk").textContent = step === 1 ? (profile.google
-      ? tx(`Clear all stars, best speed, tricky words and history for ${profile.name}, on every device signed in with this Google account?`,
-        `Slet alle stjerner, bedste fart, svære ord og historik for ${profile.name} på alle enheder, der er logget ind med denne Google-konto?`)
+      ? tx(`Clear all stars, best speed, tricky words and history for ${profile.name}, on every device signed in with this ${acctOf(profile.google)} account?`,
+        `Slet alle stjerner, bedste fart, svære ord og historik for ${profile.name} på alle enheder, der er logget ind med denne ${acctOf(profile.google)}-konto?`)
       : tx(`Clear all stars, best speed, tricky words and history for ${profile.name}?`,
         `Slet alle stjerner, bedste fart, svære ord og historik for ${profile.name}?`))
       : tx("Are you sure? This can't be undone.", "Er du sikker? Det kan ikke fortrydes.");
@@ -1610,7 +1610,7 @@
   });
   // The release on the site when it is newer than this page, else null; throws when the site can't be reached
   // (offline, or the single-file copy). A different build stamp counts as newer (test builds keep the number).
-  const verNum = (v) => String(v).split(".").reduce((n, p, i) => n + (+p || 0) / 1000 ** i, 0);
+  const verNum = (v) => String(v).split(".").reduce((n, p, i) => n + (+p.replace(/\D.*$/, "") || 0) / 1000 ** i, 0); // "1.24-test" is 1.024 (Hermes R99.1)
   // The iPhone/iPad app (like Violin Toolkit's, user's request 2026-12-07) asks two places and takes the higher:
   // the App Store itself (the app looks it up, storeVersion below; a page can't read Apple's lookup) and the live
   // site's version.json "appstore" (APPSTORE_VERSION, raised when Apple approves a build: Apple's lookup can lag a
@@ -1623,10 +1623,12 @@
   // Apple's answer through the app: "1.25", or null (no answer in 12 s, a lookup that failed, an app build without
   // the lookup: 1.24 and older ignore the message).
   const storeVersion = () => new Promise((ok) => {
-    const done = (v) => { if (window.TZStoreVersion === done) window.TZStoreVersion = null; ok(/^[0-9]+(\.[0-9]+)*$/.test(v || "") ? v : null); };
+    // Each ask settles once: by Apple's answer, or after 12 s even when a later ask took window.TZStoreVersion (R103).
+    let settled = false;
+    const done = (v) => { if (settled) return; settled = true; if (window.TZStoreVersion === done) window.TZStoreVersion = null; ok(/^[0-9]+(\.[0-9]+)*$/.test(v || "") ? v : null); };
     try {
       window.TZStoreVersion = done;
-      setTimeout(() => { if (window.TZStoreVersion === done) done(""); }, 12000);
+      setTimeout(() => done(""), 12000);
       window.webkit.messageHandlers.tz.postMessage({ storeVersion: APP_STORE_ID });
     } catch { done(""); }
   });
@@ -2181,6 +2183,15 @@
     const lang = wordLang();
     store.users[id] = { ...DEFAULTS(), name, year: newYear, bucket: newYear, lang, voice: DEFAULT_VOICE[lang], id, created: new Date().toISOString() };
     if (pendingGoogle) Object.assign(store.users[id], { google: googleOf(pendingGoogle), updated: new Date().toISOString() });
+    if (pendingRecord) { // the account's progress, with the typed name (and the year chosen, if it was changed)
+      const r = fromCloud(pendingRecord);
+      Object.assign(store.users[id], r, r.year === newYear ? {} : { year: newYear, bucket: newYear });
+    }
+    // A typed Apple name becomes the account's display name, so the next device has it (Hermes R95.1).
+    if (pendingGoogle && isApple(pendingGoogle) && !$("#newName").readOnly) {
+      const u = pendingGoogle;
+      loadCloud().then((c) => c.au.updateProfile(u, { displayName: name })).catch(() => {});
+    }
     useProfile(id);
   });
   $("#newBack").addEventListener("click", () => showWelcome());
@@ -2315,10 +2326,15 @@
   const acctOf = (g) => (g && g.provider === "apple" ? "Apple" : "Google");
   const googleOf = (u) => (isApple(u) ? { uid: u.uid, email: u.email || "", provider: "apple" } : { uid: u.uid, email: u.email || "" });
   let pendingGoogle = null; // signed in, with no progress saved yet: the new-user form asks only for the year
+  // An Apple account with progress saved but no name (Apple gave none and it was typed on a device before 1.25): the
+  // form asks for the name, then the user is made from the saved record (Hermes R95.1), not from the relay address.
+  let pendingRecord = null;
+  const fromCloud = (r) => ({ ...pickShared(r.p || {}), updated: r.updated || "", resetAt: r.resetAt || "" });
 
   // The new-user form for a Google user: the name is Google's and is shown but can't be edited.
   function setGoogle(u) {
     pendingGoogle = u;
+    pendingRecord = null;
     const input = $("#newName"), lock = !!u && (!isApple(u) || !!u.displayName);
     input.readOnly = lock;
     input.classList.toggle("locked", lock);
@@ -2458,8 +2474,15 @@
       const snap = await c.fs.getDoc(c.fs.doc(c.db, CLOUD, u.uid));
       if (snap.exists()) {
         const r = snap.data(), id = newId();
-        store.users[id] = { ...DEFAULTS(), ...pickShared(r.p || {}), name: googleName(u) || "Me", google: googleOf(u), id,
-          created: new Date().toISOString(), updated: r.updated || "", resetAt: r.resetAt || "" };
+        if (isApple(u) && !u.displayName) { // no name to show: ask for it (not the private relay address)
+          if ($("#intro-new").hidden) showPanel("new");
+          setGoogle(u);
+          pendingRecord = r;
+          const yb = [...$("#newYear").children].find((b) => b.dataset.year === (r.p || {}).year);
+          if (yb) chooseYear(yb);
+          return $("#newName").focus();
+        }
+        store.users[id] = { ...DEFAULTS(), ...fromCloud(r), name: googleName(u) || "Me", google: googleOf(u), id, created: new Date().toISOString() };
         return useProfile(id); // the sessions come with the first sync
       }
       if ($("#intro-new").hidden) showPanel("new");
@@ -2860,7 +2883,8 @@
     const token = await accountToken(u); // a row made with another device's key goes too (Delete my data)
     const r = await boardCall(`/board/${encodeURIComponent(id)}?site=${BOARD_SITE}`, { method: "DELETE", headers: { "X-Board-Key": key || "", ...(token ? { "X-Board-Token": token } : {}) } });
     if (r && r.status === 200) return true;
-    if (key) store.boardGone = [...(store.boardGone || []).filter((x) => x.id !== id), { id, key }]; // retried with the key
+    // Retried with the key and, for an account, a fresh token (a row another device made needs it: Hermes R96.1).
+    store.boardGone = [...(store.boardGone || []).filter((x) => x.id !== id), { id, key: key || null, uid: (u.google && u.google.uid) || null, at: Date.now() }];
     saveLocal();
     return false;
   }
@@ -2868,8 +2892,11 @@
   async function boardRetry() {
     if (!boardOn()) return;
     for (const g of [...(store.boardGone || [])]) {
-      const r = await boardCall(`/board/${encodeURIComponent(g.id)}?site=${BOARD_SITE}`, { method: "DELETE", headers: { "X-Board-Key": g.key } });
-      if (r && (r.status === 200 || r.status === 403)) { store.boardGone = store.boardGone.filter((x) => x.id !== g.id); saveLocal(); } // 403: not ours any more
+      const tok = g.uid ? await accountToken({ google: { uid: g.uid } }).catch(() => null) : null;
+      if (!g.key && !tok && Date.now() - (g.at || 0) < 30 * 864e5) continue; // waits for the account to be signed in here
+      const r = (g.key || tok) && await boardCall(`/board/${encodeURIComponent(g.id)}?site=${BOARD_SITE}`, { method: "DELETE", headers: { "X-Board-Key": g.key || "", ...(tok ? { "X-Board-Token": tok } : {}) } });
+      // 200: gone. 403 with the token, or with only a key: not ours any more. After 30 days with nothing to prove it: given up.
+      if (!r ? !g.key && !tok : r.status === 200 || r.status === 403) { store.boardGone = store.boardGone.filter((x) => x.id !== g.id); saveLocal(); }
     }
     if (chosen && profile.share === true && profile.boardPending) shareWrite(true);
   }

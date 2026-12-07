@@ -102,6 +102,7 @@ const DA_TEXT = {
   "View stats": "Se statistik",
   "Get the iPhone app": "Hent iPhone-appen",
   "Get the iPad app": "Hent iPad-appen",
+  "Update progress": "Opdaterer",
   "Spelling level": "Staveniveau",
   "Choose a game": "Vælg et spil",
   "Warm-up": "Opvarmning",
@@ -188,7 +189,7 @@ const DA_TEXT = {
   "Click the install icon at the right end of the address bar.": "Klik på installationsikonet yderst til højre i adresselinjen.",
   "Click Install to confirm.": "Klik på Installer for at bekræfte.",
   "Open Typing Zen from its new icon.": "Åbn Typing Zen fra dens nye ikon.",
-  "Signing in with Google and syncing progress need the internet.": "Login med Google og synkronisering af fremskridt kræver internet.",
+  "Signing in and syncing progress need the internet.": "Login og synkronisering af fremskridt kræver internet.",
   "No install icon? Open the browser menu and choose Install Typing Zen. In Safari on a Mac, use File, then Add to Dock. Firefox cannot install apps; keep a bookmark instead.":
     "Intet installationsikon? Åbn browserens menu, og vælg Installer Typing Zen. I Safari på en Mac skal du vælge Arkiv og så Føj til Dock. Firefox kan ikke installere apps; brug et bogmærke i stedet.",
   "🐝 Spelling Bee": "🐝 Stavebien",

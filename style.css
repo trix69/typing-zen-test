@@ -341,8 +341,8 @@ a.howto-btn { text-decoration: none; box-sizing: border-box; }
 .sync-row { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 button.small { font-size: 0.85rem; padding: 4px 12px; border-radius: 10px; }
 /* Get the iPhone app: the View stats look, as a link with a phone icon */
+a.get-app:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 a.get-app { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 12px; border-radius: 10px; text-decoration: none; }
-.get-app[hidden] { display: none; }
 .get-app svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .danger { background: var(--bad); color: var(--bg); border: 1px solid var(--bad); font-weight: 700; }
 
