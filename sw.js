@@ -1,18 +1,18 @@
 /* Typing Zen service worker, written by tools/make_sw.py: do not edit by hand.
    It keeps an offline copy of every file the app uses. VERSION changes whenever any of them does. */
-const VERSION = "typing-zen-test-bf10a33da1";
+const VERSION = "typing-zen-test-ff0909837e";
 /* Only this site's caches: the live and test sites share trix69.github.io, so never touch the other's. */
 const MINE = (k) => /^typing\-zen\-test\-[0-9a-f]{10}$/.test(k);
 const FILES = [
   "./",
   "index.html",
-  "style.css?v=f8cc2d5d5b",
-  "words.js?v=f8cc2d5d5b",
-  "words-da.js?v=f8cc2d5d5b",
-  "words-zh.js?v=f8cc2d5d5b",
-  "data.js?v=f8cc2d5d5b",
-  "copy.js?v=f8cc2d5d5b",
-  "app.js?v=f8cc2d5d5b",
+  "style.css?v=fd58fcd02a",
+  "words.js?v=fd58fcd02a",
+  "words-da.js?v=fd58fcd02a",
+  "words-zh.js?v=fd58fcd02a",
+  "data.js?v=fd58fcd02a",
+  "copy.js?v=fd58fcd02a",
+  "app.js?v=fd58fcd02a",
   "manifest.webmanifest",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2",
   "fonts/atkinson-hyperlegible-latin-700-normal.woff2",

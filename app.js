@@ -2394,7 +2394,7 @@
     history.replaceState(null, "", location.pathname + location.search);
     if (!ours) return null;
     const token = h.get("id_token");
-    if (go.apple) return { why: go.why, user: token ? appleCredential({ token, nonce: go.nonce, name: h.get("name") || "" })
+    if (go.apple) return { why: go.why, apple: true, user: token ? appleCredential({ token, nonce: go.nonce, name: h.get("name") || "" })
       : Promise.reject({ code: "popup-closed-by-user" }) };
     if (!token) return { why: go.why, user: Promise.reject({ code: "popup-closed-by-user" }) };
     return { why: go.why, user: loadCloud().then((c) => c.au.signInWithCredential(c.auth, c.au.GoogleAuthProvider.credential(token))).then((r) => r.user) };
@@ -2478,23 +2478,68 @@
   const signInError = (e) => {
     const code = (e && e.code) || "";
     if (/popup-closed-by-user|cancelled-popup-request/.test(code)) return "";
+    if (code === "sign-in-timeout") return t("tz.account.signintoolong.error");
     if (e && e.apple) return navigator.onLine ? t("tz.account.couldntapple.error")
       : t("tz.account.offlineapple.error");
     if (/popup-blocked/.test(code)) return t("tz.account.googlewindowwas.text");
     return navigator.onLine ? t("tz.account.couldntgoogle.error")
       : t("tz.account.offlinegoogle.error");
   };
+  // While a sign-in runs (user's request, 2026-12-22): the tapped button shows a spinner and "Signing in with
+  // Google…", and the name box, Let's start and every sign-in button are locked, until it succeeds, fails, is
+  // cancelled (the provider's window closed) or runs out of time. The provider's own window (choosing an account,
+  // a password, a code) gets SIGN_WINDOW_MS; the work after its answer (Firebase, the saved progress) SIGN_AFTER_MS.
+  const SIGN_WINDOW_MS = 180000, SIGN_AFTER_MS = 30000;
+  const SIGN_LOCK = "#newName, #newForm [type=submit], #googleNew, #appleNew, #googleSwitch, #appleSwitch, #syncSignIn";
+  let signing = null; // the sign-in running: { btn, was, label }
+  const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: "sign-in-timeout" }), ms))]);
+  function signingOn(btn, acct) {
+    const was = [...document.querySelectorAll(SIGN_LOCK)].map((el) => [el, el.disabled]);
+    for (const [el] of was) el.disabled = true;
+    const label = document.createElement("span");
+    label.className = "signing-label";
+    label.innerHTML = '<span class="spinner" aria-hidden="true"></span><span></span>';
+    label.lastChild.textContent = t("tz.account.signingin.text", { acct });
+    btn.append(label);
+    btn.classList.add("signing");
+    btn.setAttribute("aria-busy", "true");
+    return (signing = { btn, was, label });
+  }
+  // Ends the sign-in `run` (or whichever runs, with none given); false if it had already ended (a late answer).
+  function signingOff(run = signing) {
+    if (!run || run !== signing) return false;
+    signing = null;
+    const { btn, was, label } = run;
+    const lost = !document.activeElement || document.activeElement === document.body || document.activeElement === btn;
+    for (const [el, d] of was) el.disabled = d;
+    label.remove();
+    btn.classList.remove("signing");
+    btn.removeAttribute("aria-busy");
+    if (lost && !btn.closest("[hidden]")) btn.focus(); // the locked button lost the focus: it gets it back
+    return true;
+  }
+  // Back from the provider's page with the browser's Back button (the page comes from the back-forward cache).
+  addEventListener("pageshow", (e) => { if (e.persisted) signingOff(); });
   // From the new-user form or Who's typing: a Google account already on this device opens its user; one with
   // progress saved from another device becomes a user here; a new one fills in the form's name.
-  async function googleStart(btn, back) {
+  async function googleStart(btn, back, ms = back ? SIGN_AFTER_MS : SIGN_WINDOW_MS) {
+    if (signing) return;
     setError("google", "");
-    btn.disabled = true;
+    const run = signingOn(btn, /^apple/.test(btn.id) ? "Apple" : "Google");
+    let u, c, mine, snap;
     try {
-      const u = await (back || signInGoogle("start"));
-      const c = await keepSignIn(u);
-      const mine = users().find((x) => x.google && x.google.uid === u.uid);
+      u = await inTime(back || signInGoogle("start"), ms);
+      c = await inTime(keepSignIn(u), SIGN_AFTER_MS);
+      mine = users().find((x) => x.google && x.google.uid === u.uid);
+      if (!mine) snap = await inTime(c.fs.getDoc(c.fs.doc(c.db, CLOUD, u.uid)), SIGN_AFTER_MS);
+    } catch (e) {
+      if (!signingOff(run)) return;
+      if ($("#intro-new").hidden) showPanel("new");
+      return setError("google", signInError(e));
+    }
+    if (!signingOff(run)) return;
+    try {
       if (mine) { if (!isApple(u) || u.displayName) mine.name = googleName(u); return useProfile(mine.id); }
-      const snap = await c.fs.getDoc(c.fs.doc(c.db, CLOUD, u.uid));
       if (snap.exists()) {
         const r = snap.data(), id = newId();
         if (isApple(u) && !u.displayName) { // no name to show: ask for it (not the private relay address)
@@ -2514,8 +2559,6 @@
     } catch (e) {
       if ($("#intro-new").hidden) showPanel("new");
       setError("google", signInError(e));
-    } finally {
-      btn.disabled = false;
     }
   }
   // Before Google is opened, every time: what signing in with Google means, Continue or Cancel (user's request,
@@ -2548,7 +2591,7 @@
   const askApple = (then) => askGoogle(then, true);
   for (const id of ["appleNew", "appleSwitch"]) {
     const b = $("#" + id);
-    if (b) b.addEventListener("click", () => askApple(() => googleStart(b, signInApple("start"))));
+    if (b) b.addEventListener("click", () => askApple(() => googleStart(b, signInApple("start"), SIGN_WINDOW_MS)));
   }
   $("#googleUndo").addEventListener("click", () => { setGoogle(null); $("#newName").focus(); });
 
@@ -2724,20 +2767,27 @@
     byAcct($("#eraseBtn"), acct === "Apple");
   }
   async function syncSignIn(back) {
+    if (signing) return;
+    const run = signingOn($("#syncSignIn"), acctOf(profile.google));
     try {
-      const u = await (back || (profile.google.provider === "apple" ? signInApple("sync") : signInGoogle("sync")));
+      const u = await inTime(back || (profile.google.provider === "apple" ? signInApple("sync") : signInGoogle("sync")),
+        back ? SIGN_AFTER_MS : SIGN_WINDOW_MS);
       if (u.uid !== profile.google.uid) {
+        if (!signingOff(run)) return;
         const a = acctOf(profile.google);
         $("#syncNote").textContent = tx(`That's a different ${a} account (${u.email}). Sign in as ${profile.google.email}.`,
           `Det er en anden ${a}-konto (${u.email}). Log ind som ${profile.google.email}.`);
         return;
       }
-      await keepSignIn(u);
-      await syncNow();
+      await inTime(keepSignIn(u), SIGN_AFTER_MS);
+      if (!signingOff(run)) return;
     } catch (e) {
+      if (!signingOff(run)) return;
       const m = signInError(e);
       if (m) $("#syncNote").textContent = m;
+      return;
     }
+    await syncNow();
   }
   $("#syncSignIn").addEventListener("click", () => (profile.google && profile.google.provider === "apple" ? askApple(() => syncSignIn()) : askGoogle(() => syncSignIn())));
   // ---------- Sharing: words tested this week, among everyone who shares ----------
@@ -3407,5 +3457,8 @@
   if (!ppAccepted()) showPolicy();
   setTimeout(countLaunch, 2000);
   if (back && back.why === "sync") syncSignIn(back.user);
-  else if (back) googleStart(users().length ? $("#googleSwitch") : $("#googleNew"), back.user);
+  else if (back) { // the button it came from shows that it is signing in: Who's typing when there are users
+    if (users().length) showPanel("switch");
+    googleStart($(users().length ? (back.apple ? "#appleSwitch" : "#googleSwitch") : (back.apple ? "#appleNew" : "#googleNew")), back.user);
+  }
 })();

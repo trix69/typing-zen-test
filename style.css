@@ -325,6 +325,12 @@ a.howto-btn { text-decoration: none; box-sizing: border-box; }
 .apple-btn:disabled { opacity: .6; cursor: progress; }
 .a-logo { width: 17px; height: 20px; flex: none; }
 .google-row .google-btn, .google-row .apple-btn, .intro-actions .apple-btn { min-width: 236px; justify-content: center; }
+/* While signing in (2026-12-22): the tapped button shows only a spinner and "Signing in with Google…", at full
+   strength; the other sign-in buttons are dimmed by :disabled. */
+.signing > :not(.signing-label) { display: none !important; }
+.signing-label { display: inline-flex; align-items: center; gap: 10px; }
+.signing:disabled { opacity: 1; cursor: progress; }
+.apple-btn .signing-label .spinner { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
 /* Short phones (360x640): with two sign-in buttons, "Let's start" must stay above the fold (tests/fold.js). The
    note goes (the sheet before signing in says the same), the buttons and the "or" line get a little tighter. */
 @media (max-height: 660px) {
