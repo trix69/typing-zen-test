@@ -1337,9 +1337,15 @@
     b.setAttribute("aria-label", on ? t("tz.play.usescreenkeyboard.text") : t("tz.play.usedevicekeyboard.text"));
     b.title = b.getAttribute("aria-label");
   }
+  // Some iPhones (user's report, 2026-12-22: 56% accuracy in Word Garden typed without a slip) also put the letter in
+  // the box after its keydown was handled, and the replay below counted it again against the next letter. So
+  // text right after a keydown that carried a letter is dropped; Android's keydowns are "Unidentified" and reset it.
+  let keyedLetter = false;
+  typer.addEventListener("keydown", (e) => { keyedLetter = !e.fromScreen && e.key.length === 1; });
   typer.addEventListener("input", () => {
     const text = typer.value;
     typer.value = "";
+    if (keyedLetter) { keyedLetter = false; return; } // already typed through its keydown
     for (const key of text) {
       const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       ev.fromScreen = true;
