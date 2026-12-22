@@ -2211,9 +2211,14 @@
       Object.assign(store.users[id], r, r.year === newYear ? {} : { year: newYear, bucket: newYear });
     }
     // A typed Apple name becomes the account's display name, so the next device has it (Hermes R95.1).
+    // Written on the account's own Firebase app (keepSignIn moved the sign-in there and signed the default app out).
     if (pendingGoogle && isApple(pendingGoogle) && !$("#newName").readOnly) {
-      const u = pendingGoogle;
-      loadCloud().then((c) => c.au.updateProfile(u, { displayName: name })).catch(() => {});
+      const uid = pendingGoogle.uid;
+      userCloud(uid).then((c) => {
+        const me = c.auth.currentUser;
+        if (!me || me.uid !== uid) throw new Error("not signed in");
+        return c.au.updateProfile(me, { displayName: name });
+      }).catch((e) => console.warn("Apple name not saved to the account:", (e && (e.code || e.message)) || e));
     }
     useProfile(id);
   });
@@ -2363,6 +2368,7 @@
     input.classList.toggle("locked", lock);
     input.value = lock ? googleName(u) : "";
     $("#googleAs").hidden = !u;
+    $("#googleAs").classList.toggle("ask-name", !!u && !lock); // signed in, the name still to type: says so plainly
     $("#googleNewRow").hidden = !!u || !cloudOn();
     if (u) $("#googleAsText").textContent = !isApple(u) ? t("tz.account.namegoogle.note", { email: u.email })
       : lock ? t("tz.account.nameapple.note", { email: u.email ? ` (${u.email})` : "" })
@@ -2555,7 +2561,7 @@
       }
       if ($("#intro-new").hidden) showPanel("new");
       setGoogle(u);
-      $("#newYear button").focus();
+      ($("#newName").readOnly ? $("#newYear button") : $("#newName")).focus(); // an Apple name to type: the name box
     } catch (e) {
       if ($("#intro-new").hidden) showPanel("new");
       setError("google", signInError(e));

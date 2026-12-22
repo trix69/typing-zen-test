@@ -328,6 +328,7 @@ a.howto-btn { text-decoration: none; box-sizing: border-box; }
 /* While signing in (2026-12-22): the tapped button shows only a spinner and "Signing in with Google…", at full
    strength; the other sign-in buttons are dimmed by :disabled. */
 .signing > :not(.signing-label) { display: none !important; }
+#googleAs.ask-name { color: var(--fg); font-weight: 600; border-left: 3px solid var(--accent); padding-left: 10px; }
 .signing-label { display: inline-flex; align-items: center; gap: 10px; }
 .signing:disabled { opacity: 1; cursor: progress; }
 .apple-btn .signing-label .spinner { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
