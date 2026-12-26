@@ -1343,7 +1343,7 @@
   // Only that one letter is dropped, and only straight after its keydown, so a paste or dictation still types
   // (Hermes R111.1: a lone flag swallowed the next box-only text whole).
   let keyed = null; // the letter keydown just typed: { key, at }
-  typer.addEventListener("keydown", (e) => { keyed = !e.fromScreen && e.key.length === 1 ? { key: e.key, at: performance.now() } : null; });
+  typer.addEventListener("keydown", (e) => { keyed = !e.fromScreen && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 ? { key: e.key, at: performance.now() } : null; });
   typer.addEventListener("input", () => {
     let text = typer.value;
     typer.value = "";
@@ -2206,6 +2206,7 @@
   $("#newName").addEventListener("input", () => setError("name", ""));
   $("#newForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (signing) return; // a sign-in is running: Enter on the year mustn't make a typed-name user (Hermes R108.1)
     const name = pendingGoogle && $("#newName").readOnly ? googleName(pendingGoogle) : tidyName($("#newName").value);
     // A Google name isn't checked: it may match someone who typed theirs, and the list marks which is which.
     const taken = name && !pendingGoogle && users().find((u) => u.name.toLowerCase() === name.toLowerCase());
