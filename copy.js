@@ -5,6 +5,7 @@ const COPY = {
   en: {
     "tz.account.appleabout.text": "Signing in with Apple lets your progress follow you to your other devices. Apple tells Typing Zen your name and e-mail address (or a private relay address if you choose to hide it), and your progress and Spelling Bee rounds are saved with Google (Firebase, in Sydney, Australia), which Typing Zen uses for syncing. Your name and e-mail address are not saved there. You can delete it all in Settings: Delete my synced data.",
     "tz.account.applecancelled.note": " Typing Zen's Sign in with Apple has been cancelled too.",
+    "tz.account.appleundo.button.text": "Don't sign in with Apple",
     "tz.account.couldntapple.error": "Couldn't sign in with Apple. Please try again.",
     "tz.account.couldntconfirm.text": "Couldn't confirm with Apple. Nothing was deleted; please try again.",
     "tz.account.couldntdelete.text": "Couldn't delete just now. Nothing was changed on this device; please try again.",
@@ -327,6 +328,7 @@ const COPY = {
   da: {
     "tz.account.appleabout.text": "Når du logger ind med Apple, kan din fremgang følge dig til dine andre enheder. Apple giver Typing Zen dit navn og din e-mailadresse (eller en privat videresendelsesadresse, hvis du vælger at skjule den), og din fremgang og dine Stavebi-runder gemmes hos Google (Firebase, i Sydney, Australien), som Typing Zen bruger til synkronisering. Dit navn og din e-mailadresse gemmes ikke der. Du kan slette det hele under Indstillinger: Slet mine synkroniserede data.",
     "tz.account.applecancelled.note": " Typing Zens Log ind med Apple er også annulleret.",
+    "tz.account.appleundo.button.text": "Log ikke ind med Apple",
     "tz.account.couldntapple.error": "Kunne ikke logge ind med Apple. Prøv igen.",
     "tz.account.couldntconfirm.text": "Kunne ikke bekræfte med Apple. Intet blev slettet; prøv igen.",
     "tz.account.couldntdelete.text": "Kunne ikke slette lige nu. Intet blev ændret på denne enhed; prøv igen.",

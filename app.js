@@ -1340,12 +1340,19 @@
   // Some iPhones (user's report, 2026-12-22: 56% accuracy in Word Garden typed without a slip) also put the letter in
   // the box after its keydown was handled, and the replay below counted it again against the next letter. So
   // text right after a keydown that carried a letter is dropped; Android's keydowns are "Unidentified" and reset it.
-  let keyedLetter = false;
-  typer.addEventListener("keydown", (e) => { keyedLetter = !e.fromScreen && e.key.length === 1; });
+  // Only that one letter is dropped, and only straight after its keydown, so a paste or dictation still types
+  // (Hermes R111.1: a lone flag swallowed the next box-only text whole).
+  let keyed = null; // the letter keydown just typed: { key, at }
+  typer.addEventListener("keydown", (e) => { keyed = !e.fromScreen && e.key.length === 1 ? { key: e.key, at: performance.now() } : null; });
   typer.addEventListener("input", () => {
-    const text = typer.value;
+    let text = typer.value;
     typer.value = "";
-    if (keyedLetter) { keyedLetter = false; return; } // already typed through its keydown
+    if (keyed) {
+      const k = keyed.key, fresh = performance.now() - keyed.at < 250;
+      keyed = null;
+      const norm = (c) => (c === "\u2019" || c === "\u2018" ? "'" : c.toLowerCase());
+      if (fresh && text && norm(text[0]) === norm(k)) text = text.slice(1); // already typed through its keydown
+    }
     for (const key of text) {
       const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       ev.fromScreen = true;
@@ -2379,6 +2386,11 @@
     if (u) $("#googleAsText").textContent = !isApple(u) ? t("tz.account.namegoogle.note", { email: u.email })
       : lock ? t("tz.account.nameapple.note", { email: u.email ? ` (${u.email})` : "" })
       : t("tz.account.signedappletype.text");
+    // Signed in with Apple and the name still to type: the way out is to not use Apple, not to "type a name instead"
+    // (that read like the box above it; Trix's report of Apple sign-in "not working", 2026-12-22/26).
+    const undo = $("#googleUndo"), key = !!u && !lock ? "tz.account.appleundo.button.text" : "tz.account.googleundo.button.text";
+    undo.setAttribute("data-tz", key);
+    undo.textContent = t(key);
   }
   // From the home screen (iOS), the Google window can't open, so the app goes to Google's sign-in page itself and
   // Google sends it back with an ID token in the address (user's report, 2026-10-31); the browser keeps the window.
